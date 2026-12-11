@@ -13,6 +13,7 @@ import { PROJETOS_PADRAO, type Cargo } from '../../lib/types'
 import { useCargosStore } from '../../store/cargosStore'
 import { emailDaSessaoSupabase, type SolicitacaoAcesso } from '../../lib/acesso'
 import { formatarDataHora } from '../../lib/format'
+import { SenhaProvisoria } from '../../components/usuarios/SenhaProvisoria'
 
 /**
  * Acessos à área administrativa, guardados no Supabase.
@@ -472,6 +473,13 @@ export function UsuariosComAcesso() {
                           >
                             Salvar
                           </Button>
+                          {!sou && (
+                            <SenhaProvisoria
+                              email={s.email}
+                              nome={s.nome || s.email.split('@')[0]}
+                              disabled={processando === s.id}
+                            />
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"

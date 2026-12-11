@@ -5,18 +5,16 @@ import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { useAuthStore } from '../store/authStore'
 import { salvarUsuarioLocal } from '../lib/db'
-import { alterarSenha, AuthError } from '../lib/auth'
+import { AuthError, trocarMinhaSenha } from '../lib/auth'
 import { toast } from '../store/toastStore'
 import { PAPEL_LABELS } from '../lib/types'
 import { formatarDataHora } from '../lib/format'
-import { validarSenhaForte } from '../lib/validation'
 
 export function MeuPerfil() {
   const { usuario, definirUsuario } = useAuthStore()
   const [nome, setNome] = useState(usuario?.nome ?? '')
   const [salvandoPerfil, setSalvandoPerfil] = useState(false)
 
-  const [senhaAtual, setSenhaAtual] = useState('')
   const [novaSenha, setNovaSenha] = useState('')
   const [confirmarSenha, setConfirmarSenha] = useState('')
   const [erroSenha, setErroSenha] = useState('')
@@ -42,19 +40,14 @@ export function MeuPerfil() {
     e.preventDefault()
     if (!usuario) return
     setErroSenha('')
-    if (!validarSenhaForte(novaSenha)) {
-      setErroSenha('A nova senha deve ter ao menos 6 caracteres.')
-      return
-    }
     if (novaSenha !== confirmarSenha) {
       setErroSenha('As senhas não coincidem.')
       return
     }
     setAlterandoSenha(true)
     try {
-      await alterarSenha(usuario.id, senhaAtual, novaSenha)
-      toast({ variant: 'success', title: 'Senha alterada com sucesso' })
-      setSenhaAtual('')
+      await trocarMinhaSenha(novaSenha)
+      toast({ variant: 'success', title: 'Senha alterada', description: 'Use no próximo login com e-mail e senha.' })
       setNovaSenha('')
       setConfirmarSenha('')
     } catch (err) {
@@ -98,31 +91,41 @@ export function MeuPerfil() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Alterar senha</CardTitle>
+          <div>
+            <CardTitle>Minha senha</CardTitle>
+            <CardDescription>
+              Para entrar com e-mail e senha. Recebeu uma senha provisória? Troque aqui. O login pela Microsoft continua
+              funcionando.
+            </CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={trocarSenha} className="grid gap-4 md:grid-cols-3">
+          <form onSubmit={trocarSenha} className="grid gap-4 md:grid-cols-2">
             <Input
-              label="Senha atual"
+              label="Nova senha"
               type="password"
               required
-              value={senhaAtual}
-              onChange={(e) => setSenhaAtual(e.target.value)}
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              hint="De 8 a 72 caracteres."
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
             />
-            <Input label="Nova senha" type="password" required value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} />
             <Input
               label="Confirmar nova senha"
               type="password"
               required
+              autoComplete="new-password"
               value={confirmarSenha}
               onChange={(e) => setConfirmarSenha(e.target.value)}
             />
             {erroSenha && (
-              <p className="rounded-lg border border-viz-red/30 bg-viz-red/10 px-3 py-2 text-sm text-viz-red sm:col-span-3" role="alert">
+              <p className="rounded-lg border border-viz-red/30 bg-viz-red/10 px-3 py-2 text-sm text-viz-red sm:col-span-2" role="alert">
                 {erroSenha}
               </p>
             )}
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <Button type="submit" variant="outline" loading={alterandoSenha}>
                 Atualizar senha
               </Button>

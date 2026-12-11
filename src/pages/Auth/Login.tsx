@@ -2,28 +2,48 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { AuthLayout } from './AuthLayout'
 import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Field'
 import { useAuthStore } from '../../store/authStore'
 
 /**
- * Entrada na área administrativa: só conta Microsoft.
+ * Entrada: conta Microsoft ou e-mail e senha.
  *
- * O formulário de e-mail e senha saiu daqui junto com as contas locais. Elas
- * viviam no IndexedDB de cada navegador, então a mesma pessoa tinha cadastros
- * diferentes em cada aparelho — e a tela exibia, em texto e num endereço
- * público, o usuário e a senha da conta semente de administrador.
+ * A senha é do Supabase Auth, a mesma conta em qualquer aparelho. Ela nasce
+ * como senha provisória que o administrador gera em Usuários, pra quem não
+ * consegue entrar pela Microsoft. As contas locais antigas (IndexedDB, uma por
+ * navegador) não voltam.
  *
  * Quem não tem acesso ainda entra normalmente, gera a solicitação sozinho e cai
  * na tela de espera.
  */
 export function Login() {
   const acesso = useAuthStore((s) => s.acesso)
+  const usuario = useAuthStore((s) => s.usuario)
   const entrarComMicrosoft = useAuthStore((s) => s.entrarComMicrosoft)
+  const entrarComSenha = useAuthStore((s) => s.entrarComSenha)
 
   const [carregando, setCarregando] = useState(false)
+  const [entrandoComSenha, setEntrandoComSenha] = useState(false)
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
 
   // Voltou ao login com um pedido em aberto: a tela de espera é o lugar certo.
   if (acesso) return <Navigate to="/acesso" replace />
+  if (usuario) return <Navigate to="/" replace />
+
+  async function onSenha(e: React.FormEvent) {
+    e.preventDefault()
+    setErro('')
+    setEntrandoComSenha(true)
+    try {
+      await entrarComSenha(email, senha)
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Não foi possível entrar.')
+    } finally {
+      setEntrandoComSenha(false)
+    }
+  }
 
   async function onMicrosoft() {
     setErro('')
@@ -37,7 +57,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Área administrativa" subtitle="Entre com sua conta Microsoft da Normatel.">
+    <AuthLayout title="Área administrativa" subtitle="Entre com sua conta Microsoft ou com e-mail e senha.">
       {erro && (
         <p
           className="mb-5 rounded-md border border-viz-red/25 bg-viz-red/10 px-3 py-2 text-[12.5px] text-viz-red"
@@ -57,10 +77,40 @@ export function Login() {
         {carregando ? 'Redirecionando…' : 'Entrar com Microsoft'}
       </Button>
 
+      <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.1em] text-txt-faint">
+        <span className="h-px flex-1 bg-hairline" />
+        ou com senha
+        <span className="h-px flex-1 bg-hairline" />
+      </div>
+
+      <form onSubmit={onSenha} className="space-y-2.5">
+        <Input
+          type="email"
+          required
+          autoComplete="username"
+          placeholder="seu.email@normatel.com.br"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-label="E-mail"
+        />
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          placeholder="Senha"
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          aria-label="Senha"
+        />
+        <Button type="submit" variant="outline" size="lg" className="h-11 w-full" loading={entrandoComSenha}>
+          Entrar com e-mail e senha
+        </Button>
+      </form>
+
       <div className="mt-6 rounded-md border border-hairline bg-surface-2 px-3 py-3">
         <p className="text-[11.5px] leading-relaxed text-txt-dim">
-          Com e-mail <b className="font-semibold">@normatel.com.br</b> o acesso é liberado na hora e
-          você já pode preencher fichas. Outros domínios passam por aprovação.
+          Pela Microsoft, e-mail <b className="font-semibold">@normatel.com.br</b> tem acesso liberado na
+          hora. Sem senha ou esqueceu? Peça uma senha provisória ao administrador e troque em Meu Perfil.
         </p>
       </div>
 

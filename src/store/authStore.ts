@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Usuario } from '../lib/types'
 import {
   encerrarSessao,
+  entrarComSenha as entrarComSenhaNoSupabase,
   iniciarLoginMicrosoft,
   iniciarSessao,
   lerErroRetornoOAuth,
@@ -27,6 +28,7 @@ interface AuthState {
   acesso: EstadoAcesso | null
   inicializar: () => Promise<void>
   entrarComMicrosoft: () => Promise<void>
+  entrarComSenha: (email: string, senha: string) => Promise<void>
   reverificarAcesso: () => Promise<void>
   sair: () => void
   definirUsuario: (usuario: Usuario) => void
@@ -99,6 +101,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   entrarComMicrosoft: async () => {
     await iniciarLoginMicrosoft()
+  },
+  // sem redirecionamento aqui, entao a fila de acesso roda na hora em vez de esperar o SIGNED_IN
+  entrarComSenha: async (email, senha) => {
+    await entrarComSenhaNoSupabase(email, senha)
+    try {
+      const usuario = await sincronizarSessaoMicrosoft()
+      if (!usuario) return
+      iniciarSessao(usuario.id)
+      set({ usuario, acesso: null })
+    } catch (err) {
+      const classificado = classificar(err)
+      if (!classificado) throw err
+      set({ acesso: classificado, usuario: null })
+    }
   },
   /** Botão "Verificar novamente" da tela de espera: reconsulta a fila. */
   reverificarAcesso: async () => {

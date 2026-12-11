@@ -3,22 +3,9 @@ import { AcessoPendenteError, AcessoRejeitadoError, registrarAcesso } from './ac
 import { nomeDoCargo, permissoesDoCargo } from './cargos'
 import { PROJETOS_PADRAO } from './types'
 import { supabase } from './supabase'
-import {
-  obterCodigoRecuperacao,
-  obterCredencial,
-  obterUsuarioPorEmail,
-  obterUsuarioPorId,
-  listarUsuariosLocais,
-  removerCodigoRecuperacao,
-  salvarCodigoRecuperacao,
-  salvarCredencial,
-  salvarUsuarioLocal,
-}
-from './db'
+import { obterUsuarioPorEmail, obterUsuarioPorId, salvarCredencial, salvarUsuarioLocal } from './db'
 
 const SESSAO_STORAGE_KEY = 'gestao-integrada:sessao-usuario-id'
-const ADMIN_SEED_EMAIL = 'admin@empresa.com'
-const ADMIN_SEED_SENHA = 'Admin@123'
 
 /**
  * Contas que entram como administrador ao logar com a Microsoft.
@@ -48,40 +35,6 @@ async function hashSenha(senha: string, salt: string) {
 }
 
 export class AuthError extends Error {}
-
-let seedAdminEmAndamento: Promise<void> | null = null
-
-export function garantirAdministradorPadrao() {
-  if (!seedAdminEmAndamento) {
-    seedAdminEmAndamento = (async () => {
-      const existentes = await listarUsuariosLocais()
-      if (existentes.length > 0) return
-      const id = crypto.randomUUID()
-      const salt = await gerarSalt()
-      const hash = await hashSenha(ADMIN_SEED_SENHA, salt)
-      const usuario: Usuario = {
-        id,
-        nome: 'Administrador',
-        email: ADMIN_SEED_EMAIL,
-        cpf: '',
-        matricula: 'ADM-0001',
-        cargo: 'administrador',
-        cargoNome: 'Administrador',
-        // Lista vazia de propósito: `papel administrador` já é curinga em
-        // temPermissao, e duplicar as 26 permissões aqui criaria uma segunda
-        // fonte da verdade que envelheceria sozinha.
-        permissoes: [],
-        papel: 'administrador',
-        projeto: PROJETOS_PADRAO[0],
-        status: 'ativo',
-        criadoEm: new Date().toISOString(),
-      }
-      await salvarUsuarioLocal(usuario)
-      await salvarCredencial({ usuarioId: id, hash, salt })
-    })()
-  }
-  return seedAdminEmAndamento
-}
 
 export interface DadosCadastro {
   nome: string
@@ -116,22 +69,6 @@ export async function cadastrarUsuario(dados: DadosCadastro, papel: Papel = 'ope
   await salvarUsuarioLocal(usuario)
   await salvarCredencial({ usuarioId: id, hash, salt })
   return usuario
-}
-
-export async function autenticar(email: string, senha: string): Promise<Usuario> {
-  const usuario = await obterUsuarioPorEmail(email)
-  if (!usuario) throw new AuthError('E-mail ou senha inválidos.')
-  if (usuario.status === 'inativo') throw new AuthError('Este usuário está desativado. Contate o administrador.')
-
-  const credencial = await obterCredencial(usuario.id)
-  if (!credencial) throw new AuthError('E-mail ou senha inválidos.')
-
-  const hash = await hashSenha(senha, credencial.salt)
-  if (hash !== credencial.hash) throw new AuthError('E-mail ou senha inválidos.')
-
-  const atualizado: Usuario = { ...usuario, ultimoAcesso: new Date().toISOString() }
-  await salvarUsuarioLocal(atualizado)
-  return atualizado
 }
 
 /** Para onde a Microsoft devolve o navegador depois do consentimento.
@@ -223,7 +160,17 @@ export function observarSessaoMicrosoft(ao: (resultado: ResultadoSessaoMicrosoft
  * Os e-mails de `EMAILS_ADMINISTRADORES` passam direto: alguém precisa poder
  * entrar para aprovar o primeiro pedido.
  */
-export async function sincronizarSessaoMicrosoft(): Promise<Usuario | null> {
+let sincronizacaoEmAndamento: Promise<Usuario | null> | null = null
+
+// login com senha e o SIGNED_IN chegam juntos, e duas rodadas criavam o usuario local duas vezes (indice unico de e-mail)
+export function sincronizarSessaoMicrosoft(): Promise<Usuario | null> {
+  sincronizacaoEmAndamento ??= sincronizar().finally(() => {
+    sincronizacaoEmAndamento = null
+  })
+  return sincronizacaoEmAndamento
+}
+
+async function sincronizar(): Promise<Usuario | null> {
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   const conta = data.session?.user
@@ -321,49 +268,60 @@ export async function obterUsuarioDaSessao(): Promise<Usuario | null> {
   return usuario ?? null
 }
 
-function gerarCodigo() {
-  return Math.floor(100000 + Math.random() * 900000).toString()
+/**
+ * Login com e-mail e senha, pra quem não consegue entrar pela Microsoft.
+ *
+ * A senha nasce provisória, gerada pelo administrador em Usuários, e a pessoa
+ * troca em Meu Perfil. Depois do login o caminho é o mesmo da Microsoft: o
+ * SIGNED_IN chega no observarSessaoMicrosoft e a fila de acesso decide.
+ */
+export async function entrarComSenha(email: string, senha: string): Promise<void> {
+  if (!supabase) throw new AuthError('Login indisponível: o Supabase não foi configurado.')
+  const e = email.trim().toLowerCase()
+  if (!e.includes('@') || !senha) throw new AuthError('Preencha o e-mail e a senha.')
+  const { error } = await supabase.auth.signInWithPassword({ email: e, password: senha })
+  if (!error) return
+  const m = error.message
+  if (/invalid/i.test(m)) throw new AuthError('E-mail ou senha errados. Sem senha ainda? Peça uma senha provisória ao administrador.')
+  if (/not confirmed/i.test(m)) throw new AuthError('Esta conta ainda não foi confirmada. Peça uma senha provisória ao administrador.')
+  if (/logins are disabled|provider is not enabled/i.test(m))
+    throw new AuthError('O login com senha não está ligado no sistema. Avise o administrador (Supabase › Authentication › Email).')
+  if (/rate|too many/i.test(m)) throw new AuthError('Muitas tentativas. Espere alguns minutos e tente de novo.')
+  throw new AuthError(m)
 }
 
-export async function solicitarRecuperacaoSenha(email: string): Promise<string> {
-  const usuario = await obterUsuarioPorEmail(email)
-  if (!usuario) throw new AuthError('Não encontramos uma conta com este e-mail.')
-  const codigo = gerarCodigo()
-  const expiraEm = new Date(Date.now() + 15 * 60 * 1000).toISOString()
-  await salvarCodigoRecuperacao({ email: email.toLowerCase(), codigo, expiraEm })
-  return codigo
+/** Troca a senha da conta logada. O login pela Microsoft continua valendo. */
+export async function trocarMinhaSenha(senha: string): Promise<void> {
+  if (!supabase) throw new AuthError('Troca de senha indisponível: o Supabase não foi configurado.')
+  if (senha.length < 8 || senha.length > 72) throw new AuthError('A senha precisa ter de 8 a 72 caracteres.')
+  const { error } = await supabase.auth.updateUser({ password: senha })
+  if (!error) return
+  const m = error.message
+  if (/reauth|recent/i.test(m)) throw new AuthError('Por segurança, saia e entre de novo antes de trocar a senha.')
+  if (/same|different/i.test(m)) throw new AuthError('A senha nova precisa ser diferente da atual.')
+  if (/weak|short|characters/i.test(m)) throw new AuthError('Senha fraca. Use letras e números, com pelo menos 8 caracteres.')
+  throw new AuthError(m)
 }
 
-export async function validarCodigoRecuperacao(email: string, codigo: string): Promise<void> {
-  const registro = await obterCodigoRecuperacao(email)
-  if (!registro || registro.codigo !== codigo) throw new AuthError('Código inválido.')
-  if (new Date(registro.expiraEm).getTime() < Date.now()) throw new AuthError('Código expirado. Solicite um novo.')
+/** Pede à função da Vercel (api/senha-provisoria.ts) uma senha provisória pra conta. */
+export async function gerarSenhaProvisoria(email: string): Promise<string> {
+  if (!supabase) throw new AuthError('Indisponível sem o Supabase configurado.')
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new AuthError('Sua sessão expirou. Entre de novo.')
+  let resposta: Response
+  try {
+    resposta = await fetch('/api/senha-provisoria', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email }),
+    })
+  } catch {
+    throw new AuthError('Sem conexão com o servidor. Tente de novo.')
+  }
+  const corpo = (await resposta.json().catch(() => ({}))) as { senha?: string; erro?: string }
+  if (!resposta.ok || !corpo.senha) {
+    throw new AuthError(corpo.erro || 'Não foi possível gerar a senha. No ambiente local isso só funciona com vercel dev.')
+  }
+  return corpo.senha
 }
-
-export async function redefinirSenha(email: string, codigo: string, novaSenha: string): Promise<void> {
-  await validarCodigoRecuperacao(email, codigo)
-  const usuario = await obterUsuarioPorEmail(email)
-  if (!usuario) throw new AuthError('Não encontramos uma conta com este e-mail.')
-  const salt = await gerarSalt()
-  const hash = await hashSenha(novaSenha, salt)
-  await salvarCredencial({ usuarioId: usuario.id, hash, salt })
-  await removerCodigoRecuperacao(email)
-}
-
-export async function alterarSenha(usuarioId: string, senhaAtual: string, novaSenha: string): Promise<void> {
-  const credencial = await obterCredencial(usuarioId)
-  if (!credencial) throw new AuthError('Usuário não encontrado.')
-  const hashAtual = await hashSenha(senhaAtual, credencial.salt)
-  if (hashAtual !== credencial.hash) throw new AuthError('Senha atual incorreta.')
-  const salt = await gerarSalt()
-  const hash = await hashSenha(novaSenha, salt)
-  await salvarCredencial({ usuarioId, hash, salt })
-}
-
-export async function resetarSenhaAdmin(usuarioId: string, novaSenha: string): Promise<void> {
-  const salt = await gerarSalt()
-  const hash = await hashSenha(novaSenha, salt)
-  await salvarCredencial({ usuarioId, hash, salt })
-}
-
-export { ADMIN_SEED_EMAIL, ADMIN_SEED_SENHA }
