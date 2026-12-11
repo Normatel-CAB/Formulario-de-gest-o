@@ -67,6 +67,8 @@
   --halo-1: rgba(76, 175, 80, 0.2);
   --halo-2: rgba(35, 196, 160, 0.12);
   --halo-3: rgba(139, 195, 74, 0.14);
+  --hud-bg: #eef5ee;
+  --hud-star: rgba(40, 90, 45, 0.35);
 
   --radius: 0.875rem;
 }
@@ -99,6 +101,8 @@
   --halo-1: rgba(76, 175, 80, 0.22);
   --halo-2: rgba(35, 196, 160, 0.14);
   --halo-3: rgba(139, 195, 74, 0.1);
+  --hud-bg: #040a05;
+  --hud-star: rgba(200, 255, 210, 0.5);
 }
 
 @theme inline {
@@ -648,5 +652,69 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
   @page {
     margin: 10mm;
+  }
+}
+
+/* visual de painel do planejamento: rotulo mono, card hud, barra de proporcao e alerta com filete */
+@layer components {
+  .hud-card {
+    background: var(--hud-bg);
+    --beam-fill: var(--hud-bg);
+  }
+  .rotulo-hud {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .barra-proporcao {
+    transform-origin: left;
+    animation: barra-cresce 1.15s cubic-bezier(0.22, 0.75, 0.28, 1) both;
+    overflow: hidden;
+  }
+  .barra-proporcao::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    animation: shimmer-uma-vez 2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s 1 both;
+  }
+  .alerta-hud {
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    padding: 11px 12px 11px 16px;
+  }
+  .alerta-hud::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--c);
+    box-shadow: 0 0 12px var(--c);
+  }
+}
+
+@keyframes barra-cresce {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes shimmer-uma-vez {
+  0% {
+    transform: translateX(-100%);
+  }
+  55%,
+  100% {
+    transform: translateX(100%);
   }
 }

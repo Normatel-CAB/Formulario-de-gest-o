@@ -3,10 +3,8 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '../../lib/cn'
 import { useAuthStore } from '../../store/authStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { useSyncState } from '../../hooks/useSyncState'
 import { toast } from '../../store/toastStore'
 import { PAPEL_LABELS, podeDecidirFicha, podeProgramar, type Papel, type Usuario } from '../../lib/types'
-import { ThemeToggle } from '../theme/ThemeToggle'
 import { Logo } from '../ui/Logo'
 import { BotaoInstalar } from '../pwa/InstalarApp'
 import {
@@ -17,7 +15,6 @@ import {
   FormsIcon,
   HistoryIcon,
   LogoutIcon,
-  MenuIcon,
   PlusIcon,
   SettingsIcon,
   ShieldIcon,
@@ -85,18 +82,16 @@ function iniciais(nome: string) {
   return primeiras.join('') || 'U'
 }
 
-export function Sidebar() {
+export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; setMobileOpen: (v: boolean) => void }) {
   const usuario = useAuthStore((s) => s.usuario)
   const sair = useAuthStore((s) => s.sair)
   const setLogo = useSettingsStore((s) => s.setLogo)
-  const sync = useSyncState()
   const location = useLocation()
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
 
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1')
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set())
-  const [mobileOpen, setMobileOpen] = useState(false)
 
   /**
    * Grupo em pré-visualização pelo mouse.
@@ -138,7 +133,6 @@ export function Sidebar() {
       if (item.children?.some((c) => location.pathname === c.to)) abertos.add(item.key)
     }
     setExpandidos((prev) => new Set([...prev, ...abertos]))
-    setMobileOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname])
 
@@ -292,83 +286,68 @@ export function Sidebar() {
 
   function renderFooter(compacta: boolean) {
     if (!usuario) return null
+    const linha = cn(
+      'group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[12.5px] transition-colors duration-200',
+      compacta && 'justify-center px-0',
+    )
     return (
-      <div className="border-t border-hairline p-2">
-        <div className={cn('mb-1.5 flex items-center gap-2 rounded-xl px-2 py-1.5', compacta && 'justify-center px-0')}>
-          <span
-            className={cn(
-              'flex h-2.5 w-2.5 shrink-0 rounded-full',
-              sync.online ? 'bg-brand animate-brand-pulse' : 'bg-viz-amber',
-            )}
-            title={sync.online ? 'Online' : 'Offline'}
-          />
-          {!compacta && (
-            <span className="truncate text-xs font-medium text-ink-subtle">
-              {sync.online ? (sync.syncing ? 'Sincronizando…' : sync.pending > 0 ? `${sync.pending} pendente(s)` : 'Online') : 'Offline'}
-            </span>
-          )}
-        </div>
-
-        <div className={cn('flex items-center gap-2.5 rounded-xl px-2 py-2', compacta && 'justify-center px-0')}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-viz-teal to-brand text-[11px] font-bold text-[#06210B]">
+      <div className="mt-auto grid gap-1 border-t border-hairline px-2 pt-3 pb-2">
+        <div className={cn('flex items-center gap-2.5 px-2.5 py-1.5', compacta && 'justify-center px-0')}>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-gradient-to-br from-viz-teal to-brand text-[11px] font-bold text-[#06210B]">
             {iniciais(usuario.nome)}
           </span>
           {!compacta && (
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium leading-tight text-ink">{usuario.nome}</span>
-              {/* Mostra o cargo, que é o que a pessoa reconhece e o que o
-                  administrador escolheu. O papel antigo é detalhe interno. */}
-              <span className="block truncate text-xs leading-tight text-ink-subtle">
-                {usuario.cargoNome || PAPEL_LABELS[usuario.papel]}
-              </span>
-            </span>
+            <div className="min-w-0">
+              <b className="block truncate text-[12px] font-semibold text-txt">{usuario.nome}</b>
+              <span className="block truncate text-[10.5px] text-txt-faint">{usuario.cargoNome || PAPEL_LABELS[usuario.papel]}</span>
+            </div>
           )}
         </div>
+        {!compacta && <BotaoInstalar className="mx-2.5 justify-self-start" />}
+        <NavLink
+          to="/perfil"
+          title="Meu perfil"
+          className={({ isActive }) => cn(linha, isActive ? 'text-txt' : 'text-txt-dim', 'hover:bg-surface-2 hover:text-txt')}
+        >
+          <UserIcon className="h-[15px] w-[15px] shrink-0" />
+          {!compacta && 'Meu perfil'}
+        </NavLink>
+        <button type="button" onClick={sairDoSistema} title="Sair" className={cn(linha, 'text-txt-dim hover:bg-viz-red/10 hover:text-viz-red')}>
+          <LogoutIcon className="h-[15px] w-[15px] shrink-0" />
+          {!compacta && 'Sair'}
+        </button>
+      </div>
+    )
+  }
 
-        <div className={cn('mt-1 flex items-center gap-1', compacta && 'flex-col')}>
-          <ThemeToggle className="h-8 w-8 shrink-0" />
-          {!compacta && <BotaoInstalar className="shrink-0" />}
-          <button
-            type="button"
-            onClick={() => navigate('/perfil')}
-            title="Meu perfil"
-            className={cn(
-              'group relative flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink',
-              compacta && 'w-full flex-none',
-            )}
-          >
-            <UserIcon className="h-4 w-4" />
-            {!compacta && <span>Perfil</span>}
-          </button>
-          <button
-            type="button"
-            onClick={sairDoSistema}
-            title="Sair"
-            className={cn(
-              'group relative flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-viz-red transition-colors hover:bg-viz-red/10',
-              compacta && 'w-full flex-none',
-            )}
-          >
-            <LogoutIcon className="h-4 w-4" />
-            {!compacta && <span>Sair</span>}
-          </button>
+  function renderMarca(compacta: boolean) {
+    return (
+      <div className={cn('flex items-center gap-3 px-2 pb-4 pt-1.5', compacta && 'justify-center px-0')}>
+        <div className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-md border border-hairline bg-surface-2">
+          <Logo className="h-[26px] w-[26px]" />
         </div>
+        {!compacta && (
+          <div className="min-w-0">
+            <strong className="block truncate text-[14px] font-semibold tracking-[0.01em] text-txt">Normatel</strong>
+            <span className="block text-[10.5px] uppercase tracking-[0.09em] text-txt-dim">Avaliação de serviços</span>
+          </div>
+        )}
       </div>
     )
   }
 
   function renderLogo(compacta: boolean) {
     return (
-      <div className={cn('flex h-16 shrink-0 items-center gap-2 border-b border-hairline px-3', compacta && 'justify-center px-2')}>
+      <div className="relative shrink-0 px-1.5 pt-3">
         <button
           type="button"
           onClick={() => podeEditarLogo && inputRef.current?.click()}
-          className={cn('group relative flex items-center', !podeEditarLogo && 'cursor-default')}
+          className={cn('group relative block w-full text-left', !podeEditarLogo && 'cursor-default')}
           title={podeEditarLogo ? 'Clique para alterar a logo da empresa' : 'Logo da empresa'}
         >
-          <Logo className="h-9 w-9 shrink-0" withWordmark={!compacta} wordmarkClassName="text-left" />
+          {renderMarca(compacta)}
           {podeEditarLogo && (
-            <span className="absolute inset-0 hidden items-center justify-center rounded-lg bg-black/60 text-[8px] font-medium text-white group-hover:flex">
+            <span className="absolute left-2 top-1.5 hidden h-[38px] w-[38px] items-center justify-center rounded-md bg-black/60 text-[8px] font-medium text-white group-hover:flex">
               Alterar
             </span>
           )}
@@ -378,37 +357,30 @@ export function Sidebar() {
     )
   }
 
+  function rotuloSecao(compacta: boolean) {
+    if (compacta) return null
+    return <div className="px-4.5 pb-1.5 pt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-txt-faint">Ficha de avaliação</div>
+  }
+
   return (
     <>
-      <div style={{ background: 'var(--sidebar-bg)' }} className="safe-top sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-hairline px-4 backdrop-blur-xl lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="tap-target flex h-9 w-9 items-center justify-center rounded-md border border-hairline bg-surface text-txt-dim transition-colors hover:bg-surface-2 hover:text-txt"
-          aria-label="Abrir menu"
-        >
-          <MenuIcon className="h-5 w-5" />
-        </button>
-        <Logo className="h-8 w-8" withWordmark />
-        <ThemeToggle className="ml-auto" />
-      </div>
-
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 animate-fade-in" onClick={() => setMobileOpen(false)} />
           <aside className="safe-top safe-bottom animate-slide-up absolute inset-y-0 left-0 flex w-[268px] flex-col border-r border-hairline shadow-glass backdrop-blur-xl" style={{ background: 'var(--sidebar-bg)' }}>
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-hairline px-4">
-              <Logo className="h-9 w-9" withWordmark />
+            <div className="relative shrink-0 px-1.5 pt-3">
+              {renderMarca(false)}
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="tap-target flex h-9 w-9 items-center justify-center rounded-md border border-hairline text-txt-dim hover:bg-surface-2 hover:text-txt"
+                className="tap-target absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md border border-hairline bg-surface-2 text-txt-dim hover:text-txt"
                 aria-label="Fechar menu"
               >
                 <CloseIcon className="h-4.5 w-4.5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto py-3" aria-label="Navegação principal">
+            <nav className="flex-1 overflow-y-auto pb-3" aria-label="Navegação principal">
+              {rotuloSecao(false)}
               {renderNav(false)}
             </nav>
             {renderFooter(false)}
@@ -418,14 +390,17 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          'safe-top safe-bottom sticky top-0 z-40 hidden h-screen shrink-0 flex-col border-r border-hairline backdrop-blur-xl transition-[width] duration-300 ease-smooth lg:flex',
-          recolhida ? 'w-[4.5rem]' : 'w-64',
+          'safe-top safe-bottom relative z-40 hidden h-dvh shrink-0 flex-col border-r border-hairline backdrop-blur-xl transition-[width] duration-300 ease-smooth lg:flex',
+          recolhida ? 'w-[4.5rem]' : 'w-[252px]',
         )}
         style={{ background: 'var(--sidebar-bg)' }}
         aria-label="Navegação principal"
       >
         {renderLogo(recolhida)}
-        <nav className="flex-1 overflow-y-auto py-3">{renderNav(recolhida)}</nav>
+        <nav className="flex-1 overflow-y-auto pb-3">
+          {rotuloSecao(recolhida)}
+          {renderNav(recolhida)}
+        </nav>
         {renderFooter(recolhida)}
         <button
           type="button"

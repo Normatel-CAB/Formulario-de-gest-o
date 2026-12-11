@@ -57,7 +57,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Área administrativa" subtitle="Entre com sua conta Microsoft ou com e-mail e senha.">
+    <AuthLayout title="Bem-vindo de volta" subtitle="Fichas de avaliação, aprovações e programação dos serviços.">
       {erro && (
         <p
           className="mb-5 rounded-md border border-viz-red/25 bg-viz-red/10 px-3 py-2 text-[12.5px] text-viz-red"
