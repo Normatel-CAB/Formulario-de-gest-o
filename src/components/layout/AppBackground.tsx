@@ -36,16 +36,16 @@ export function AppBackground() {
         />
       </div>
 
-      {/* PERFORMANCE: os orbes são estáticos.
-          Um círculo de 460px com blur(90px) gera uma textura enorme; animá-lo em
-          loop obriga o compositor a refazer essa camada continuamente e é uma
-          das causas de scroll engasgado. Parados, rasterizam uma vez. */}
+      {/* orbes em degrade radial e nao com blur(90px): o filtro gerava uma textura enorme
+          e pesava em notebook e celular fraco. o desenho fica praticamente igual */}
       <div
-        className="pointer-events-none fixed -top-40 left-[10%] z-0 h-[460px] w-[460px] rounded-full bg-brand opacity-[0.16] blur-[90px]"
+        className="pointer-events-none fixed -top-[250px] left-[calc(10%-90px)] z-0 h-[640px] w-[640px] opacity-[0.16]"
+        style={{ background: 'radial-gradient(circle, var(--brand) 0%, var(--brand) 22%, transparent 70%)' }}
         aria-hidden
       />
       <div
-        className="pointer-events-none fixed top-1/3 -right-32 z-0 h-[380px] w-[380px] rounded-full bg-viz-teal opacity-[0.12] blur-[90px]"
+        className="pointer-events-none fixed top-[calc(33%-90px)] -right-[218px] z-0 h-[560px] w-[560px] opacity-[0.12]"
+        style={{ background: 'radial-gradient(circle, var(--viz-teal) 0%, var(--viz-teal) 22%, transparent 70%)' }}
         aria-hidden
       />
 

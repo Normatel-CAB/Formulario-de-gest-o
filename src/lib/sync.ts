@@ -4,6 +4,7 @@ import {
   obterFormularioLocal,
   removerDaFila,
   salvarFormularioLocal,
+  salvarFormulariosLocais,
   listarFormulariosLocais,
 } from './db'
 import type { FormularioAvaliacao, FormStatus } from './types'
@@ -185,9 +186,9 @@ export async function baixarFormulariosDaNuvem(): Promise<FormularioAvaliacao[]>
   const locais = await listarFormulariosLocais()
   const porId = new Map(locais.map((f) => [f.id, f]))
 
-  for (const linha of data as unknown as FormularioAvaliacao[]) {
+  const mescladas = (data as unknown as FormularioAvaliacao[]).map((linha) => {
     const local = porId.get(linha.id)
-    await salvarFormularioLocal({
+    return {
       ...linha,
       // A versão da lista não traz foto. Sem este resgate, gravar por cima
       // apagaria as imagens que já estavam no aparelho, inclusive as de uma
@@ -195,8 +196,9 @@ export async function baixarFormulariosDaNuvem(): Promise<FormularioAvaliacao[]>
       imagens: local?.imagens ?? [],
       assinaturaDataUrl: local?.assinaturaDataUrl,
       syncPending: local?.syncPending,
-    })
-  }
+    }
+  })
+  await salvarFormulariosLocais(mescladas)
   return listarFormulariosLocais()
 }
 

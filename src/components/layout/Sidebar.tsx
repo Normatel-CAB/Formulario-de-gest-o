@@ -251,7 +251,7 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
                     expandido ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
                   )}
                 >
-                  <ul className="ml-3.5 min-h-0 space-y-0.5 border-l border-hairline py-1 pl-3">
+                  <ul className={cn('ml-3.5 min-h-0 space-y-0.5 border-l border-hairline pl-3 transition-[padding] duration-200', expandido ? 'py-1' : 'border-transparent py-0')}>
                     {filhosVisiveis.map((child) => {
                       const ChildIcon = child.icon
                       return (
@@ -367,7 +367,7 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 animate-fade-in" onClick={() => setMobileOpen(false)} />
-          <aside className="safe-top safe-bottom animate-slide-up absolute inset-y-0 left-0 flex w-[268px] flex-col border-r border-hairline shadow-glass backdrop-blur-xl" style={{ background: 'var(--sidebar-bg)' }}>
+          <aside className="safe-top safe-bottom animate-slide-up absolute inset-y-0 left-0 flex w-[268px] flex-col border-r border-hairline shadow-glass" style={{ background: 'var(--sidebar-solid)' }}>
             <div className="relative shrink-0 px-1.5 pt-3">
               {renderMarca(false)}
               <button
@@ -390,7 +390,7 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
 
       <aside
         className={cn(
-          'safe-top safe-bottom relative z-40 hidden h-dvh shrink-0 flex-col border-r border-hairline backdrop-blur-xl transition-[width] duration-300 ease-smooth lg:flex',
+          'safe-top safe-bottom relative z-40 hidden h-dvh shrink-0 flex-col border-r border-hairline transition-[width] duration-300 ease-smooth lg:flex',
           recolhida ? 'w-[4.5rem]' : 'w-[252px]',
         )}
         style={{ background: 'var(--sidebar-bg)' }}

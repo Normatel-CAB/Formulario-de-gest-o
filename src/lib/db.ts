@@ -96,6 +96,14 @@ export async function salvarFormularioLocal(formulario: FormularioAvaliacao) {
   await db.put('formularios', formulario)
 }
 
+// varias fichas numa transacao so: uma por ficha travava a lista em celular com centenas delas
+export async function salvarFormulariosLocais(formularios: FormularioAvaliacao[]) {
+  if (!formularios.length) return
+  const db = await getDB()
+  const tx = db.transaction('formularios', 'readwrite')
+  await Promise.all([...formularios.map((f) => tx.store.put(f)), tx.done])
+}
+
 export async function obterFormularioLocal(id: string) {
   const db = await getDB()
   return db.get('formularios', id)
